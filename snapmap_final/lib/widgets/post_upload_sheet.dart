@@ -5,10 +5,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import '../models/snapmap_models.dart';
 import '../services/snapmap_service.dart';
+import 'map_search_bar.dart';
 
 class PostUploadScreen extends StatefulWidget {
   final List<PointOfInterest> pois;
   final PointOfInterest? preselectedPoi;
+  final bool initialCreateNew;
   final double initialLat;
   final double initialLng;
   final String userId;
@@ -19,6 +21,7 @@ class PostUploadScreen extends StatefulWidget {
     super.key,
     required this.pois,
     this.preselectedPoi,
+    this.initialCreateNew = false,
     required this.initialLat,
     required this.initialLng,
     required this.userId,
@@ -49,8 +52,10 @@ class _PostUploadScreenState extends State<PostUploadScreen> {
     super.initState();
     _lat = widget.initialLat;
     _lng = widget.initialLng;
+    _isNewPoi = widget.initialCreateNew;
     if (widget.preselectedPoi != null) {
       _selectedPoiId = widget.preselectedPoi!.id;
+      _isNewPoi = false;
     } else if (widget.pois.isNotEmpty) {
       _selectedPoiId = widget.pois.first.id;
     } else {
@@ -199,7 +204,7 @@ class _PostUploadScreenState extends State<PostUploadScreen> {
                         onPressed: () async {
                           final picked = await Navigator.of(context).push<LatLng>(
                             MaterialPageRoute(
-                              builder: (_) => _MapPinPickerPage(
+                              builder: (_) => MapPinPickerPage(
                                 initialLat: _lat,
                                 initialLng: _lng,
                                 pois: widget.pois,
@@ -388,16 +393,24 @@ class _PostUploadScreenState extends State<PostUploadScreen> {
   }
 }
 
-class _MapPinPickerPage extends StatelessWidget {
+class MapPinPickerPage extends StatefulWidget {
   final double initialLat;
   final double initialLng;
   final List<PointOfInterest> pois;
 
-  const _MapPinPickerPage({
+  const MapPinPickerPage({
+    super.key,
     required this.initialLat,
     required this.initialLng,
     required this.pois,
   });
+
+  @override
+  State<MapPinPickerPage> createState() => _MapPinPickerPageState();
+}
+
+class _MapPinPickerPageState extends State<MapPinPickerPage> {
+  final MapController _pickerMapCtrl = MapController();
 
   @override
   Widget build(BuildContext context) {
@@ -410,8 +423,9 @@ class _MapPinPickerPage extends StatelessWidget {
       body: Stack(
         children: [
           FlutterMap(
+            mapController: _pickerMapCtrl,
             options: MapOptions(
-              initialCenter: LatLng(initialLat, initialLng),
+              initialCenter: LatLng(widget.initialLat, widget.initialLng),
               initialZoom: 13,
               onTap: (_, latLng) => Navigator.of(context).pop(latLng),
             ),
@@ -422,7 +436,7 @@ class _MapPinPickerPage extends StatelessWidget {
               ),
               MarkerLayer(
                 markers: [
-                  ...pois.map(
+                  ...widget.pois.map(
                     (poi) => Marker(
                       point: LatLng(poi.lat, poi.lng),
                       width: 24,
@@ -435,7 +449,7 @@ class _MapPinPickerPage extends StatelessWidget {
                     ),
                   ),
                   Marker(
-                    point: LatLng(initialLat, initialLng),
+                    point: LatLng(widget.initialLat, widget.initialLng),
                     width: 40,
                     height: 40,
                     child: const Icon(
@@ -450,29 +464,42 @@ class _MapPinPickerPage extends StatelessWidget {
           ),
           Positioned(
             top: 12,
-            left: 16,
-            right: 16,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0284C7),
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2)),
-                ],
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.touch_app, color: Colors.white, size: 18),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Tap anywhere on the map to pin this spot',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                    ),
+            left: 14,
+            right: 14,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MapSearchBar(
+                  pois: widget.pois,
+                  hintText: 'Search place to pin (like Google Maps)...',
+                  onSelectLocation: (lat, lng, _, __) {
+                    _pickerMapCtrl.move(LatLng(lat, lng), 15);
+                  },
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0284C7),
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2)),
+                    ],
                   ),
-                ],
-              ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.touch_app, color: Colors.white, size: 16),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Tap anywhere on the map to pin this spot',
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ],

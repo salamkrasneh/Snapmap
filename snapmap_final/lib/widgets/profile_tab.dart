@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/snapmap_models.dart';
 import '../services/snapmap_service.dart';
+import 'edit_post_sheet.dart';
 
 class ProfileTab extends StatefulWidget {
   final UserProfile? profile;
@@ -383,16 +384,38 @@ class _ProfileTabState extends State<ProfileTab> {
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(post.caption),
                               ),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton.icon(
-                                onPressed: () async {
-                                  await SnapmapService.deletePost(post.id, user.id);
-                                  setState(() => _posts.removeWhere((x) => x.id == post.id));
-                                },
-                                icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFE11D48)),
-                                label: const Text('Delete', style: TextStyle(color: Color(0xFFE11D48), fontSize: 12)),
-                              ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => EditPostScreen(
+                                          post: post,
+                                          pois: widget.pois,
+                                          userId: user.id,
+                                          onSaved: () {
+                                            _syncAndLoad();
+                                            widget.onProfileUpdated();
+                                          },
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF0284C7)),
+                                  label: const Text('Edit', style: TextStyle(color: Color(0xFF0284C7), fontSize: 12)),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () async {
+                                    await SnapmapService.deletePost(post.id, user.id);
+                                    setState(() => _posts.removeWhere((x) => x.id == post.id));
+                                    widget.onProfileUpdated();
+                                  },
+                                  icon: const Icon(Icons.delete_outline, size: 16, color: Color(0xFFE11D48)),
+                                  label: const Text('Delete', style: TextStyle(color: Color(0xFFE11D48), fontSize: 12)),
+                                ),
+                              ],
                             ),
                           ],
                         ),

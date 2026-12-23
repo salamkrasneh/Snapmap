@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'models/snapmap_models.dart';
 import 'services/snapmap_service.dart';
 import 'widgets/auth_and_onboarding.dart';
+import 'widgets/map_search_bar.dart';
 import 'widgets/poi_detail_sheet.dart';
 import 'widgets/post_upload_sheet.dart';
 import 'widgets/profile_tab.dart';
@@ -61,6 +62,7 @@ class _SnapmapHomeState extends State<SnapmapHome> {
   double _centerLng = kDefaultLng;
 
   PointOfInterest? _previewPoi;
+  Map<String, dynamic>? _searchedPlace;
   UserProfile? _profile;
   StreamSubscription<AuthState>? _authSub;
   Completer<Map<String, double>?>? _pickCompleter;
@@ -238,6 +240,7 @@ class _SnapmapHomeState extends State<SnapmapHome> {
       MaterialPageRoute(
         builder: (_) => PostUploadScreen(
           pois: _pois,
+          initialCreateNew: true,
           initialLat: lat,
           initialLng: lng,
           userId: _profile!.id,
@@ -336,6 +339,7 @@ class _SnapmapHomeState extends State<SnapmapHome> {
                               onTap: () {
                                 setState(() {
                                   _previewPoi = poi;
+                                  _searchedPlace = null;
                                   _centerLat = poi.lat;
                                   _centerLng = poi.lng;
                                 });
@@ -355,10 +359,101 @@ class _SnapmapHomeState extends State<SnapmapHome> {
                               ),
                             ),
                           )),
+                      if (_searchedPlace != null)
+                        Marker(
+                          point: LatLng(_searchedPlace!['lat'] as double, _searchedPlace!['lng'] as double),
+                          width: 38,
+                          height: 38,
+                          child: const Icon(
+                            Icons.location_on,
+                            color: Color(0xFF0284C7),
+                            size: 36,
+                          ),
+                        ),
                     ],
                   ),
                 ],
               ),
+              if (!_isPickingOnMap)
+                Positioned(
+                  top: 12,
+                  left: 14,
+                  right: 14,
+                  child: MapSearchBar(
+                    pois: _pois,
+                    onSelectLocation: (lat, lng, label, matchedPoi) {
+                      setState(() {
+                        _centerLat = lat;
+                        _centerLng = lng;
+                        if (matchedPoi != null) {
+                          _previewPoi = matchedPoi;
+                          _searchedPlace = null;
+                        } else {
+                          _previewPoi = null;
+                          _searchedPlace = {'lat': lat, 'lng': lng, 'label': label};
+                        }
+                      });
+                      _mapCtrl.move(LatLng(lat, lng), 14.5);
+                    },
+                  ),
+                ),
+              if (_searchedPlace != null && _previewPoi == null && !_isPickingOnMap)
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  bottom: 84,
+                  child: Card(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    elevation: 8,
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.place, color: Color(0xFF0284C7), size: 28),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _searchedPlace!['label'] as String,
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  '${(_searchedPlace!['lat'] as double).toStringAsFixed(4)}, ${(_searchedPlace!['lng'] as double).toStringAsFixed(4)}',
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF0284C7),
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () {
+                              final lat = _searchedPlace!['lat'] as double;
+                              final lng = _searchedPlace!['lng'] as double;
+                              if (_profile == null) {
+                                _openAuth();
+                              } else {
+                                _openUploadWithCoords(lat, lng);
+                              }
+                            },
+                            child: const Text('Post Here'),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            onPressed: () => setState(() => _searchedPlace = null),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               if (_isPickingOnMap)
                 Positioned(
                   top: 0,

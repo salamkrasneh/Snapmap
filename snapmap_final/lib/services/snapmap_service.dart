@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -180,6 +182,86 @@ class SnapmapService {
         .delete()
         .eq('id', postId)
         .eq('user_id', userId);
+  }
+
+  static Future<void> updatePost({
+    required String postId,
+    required String userId,
+    required String caption,
+    required String poiId,
+  }) async {
+    await client
+        .from('posts')
+        .update({
+          'caption': caption.trim(),
+          'poi_id': poiId,
+        })
+        .eq('id', postId)
+        .eq('user_id', userId);
+  }
+
+  static Future<void> updatePoi({
+    required String poiId,
+    required String userId,
+    required String title,
+    required String description,
+    required String category,
+    required String address,
+    required double lat,
+    required double lng,
+  }) async {
+    final wkt = 'POINT($lng $lat)';
+    await client
+        .from('pois')
+        .update({
+          'title': title.trim(),
+          'description': description.trim(),
+          'category': category,
+          'address': address.trim(),
+          'location': wkt,
+        })
+        .eq('id', poiId)
+        .eq('created_by', userId);
+  }
+
+  /// Searches real-world places via OpenStreetMap Nominatim (like Google Maps).
+  static Future<List<Map<String, dynamic>>> searchPlacesOnline(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return [];
+    final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+      'q': trimmed,
+      'format': 'json',
+      'limit': '6',
+      'addressdetails': '1',
+    });
+    final httpClient = HttpClient();
+    try {
+      final request = await httpClient.getUrl(uri);
+      request.headers.set('User-Agent', 'SnapmapApp/1.0 (com.teamx.snapmap)');
+      request.headers.set('Accept', 'application/json');
+      final response = await request.close();
+      if (response.statusCode != 200) return [];
+      final body = await response.transform(utf8.decoder).join();
+      final decoded = jsonDecode(body);
+      if (decoded is! List) return [];
+      return decoded.map<Map<String, dynamic>>((item) {
+        final m = Map<String, dynamic>.from(item as Map);
+        final display = (m['display_name'] as String?) ?? trimmed;
+        final shortName = (m['name'] as String?)?.isNotEmpty == true
+            ? m['name'] as String
+            : display.split(',').first.trim();
+        return {
+          'name': shortName,
+          'displayName': display,
+          'lat': double.tryParse('${m['lat']}') ?? 31.9539,
+          'lng': double.tryParse('${m['lon']}') ?? 35.9106,
+        };
+      }).toList();
+    } catch (_) {
+      return [];
+    } finally {
+      httpClient.close();
+    }
   }
 
   static Future<void> submitReport({

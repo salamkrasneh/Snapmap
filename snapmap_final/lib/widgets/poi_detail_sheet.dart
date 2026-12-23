@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/snapmap_models.dart';
 import '../services/snapmap_service.dart';
 import 'auth_and_onboarding.dart';
+import 'edit_post_sheet.dart';
 
 class PoiDetailSheet extends StatefulWidget {
   final PointOfInterest poi;
@@ -163,12 +164,34 @@ class _PoiDetailSheetState extends State<PoiDetailSheet> {
                                 Text('@${post.authorUsername ?? 'photographer'}',
                                     style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0284C7), fontSize: 12)),
                                 if (widget.currentUserId == post.userId)
-                                  IconButton(
-                                    icon: const Icon(Icons.delete_outline, color: Color(0xFFE11D48), size: 20),
-                                    onPressed: () async {
-                                      await SnapmapService.deletePost(post.id, widget.currentUserId!);
-                                      setState(() => _posts.removeWhere((p) => p.id == post.id));
-                                    },
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(Icons.edit_outlined, color: Color(0xFF0284C7), size: 20),
+                                        onPressed: () async {
+                                          final allPois = await SnapmapService.fetchPois();
+                                          if (!context.mounted) return;
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (_) => EditPostScreen(
+                                                post: post,
+                                                pois: allPois,
+                                                userId: widget.currentUserId!,
+                                                onSaved: _load,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.delete_outline, color: Color(0xFFE11D48), size: 20),
+                                        onPressed: () async {
+                                          await SnapmapService.deletePost(post.id, widget.currentUserId!);
+                                          setState(() => _posts.removeWhere((p) => p.id == post.id));
+                                        },
+                                      ),
+                                    ],
                                   )
                                 else
                                   IconButton(
