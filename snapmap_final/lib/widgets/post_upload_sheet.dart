@@ -441,9 +441,9 @@ class _MapPinPickerPageState extends State<MapPinPickerPage> {
                       point: LatLng(poi.lat, poi.lng),
                       width: 24,
                       height: 24,
-                      child: const Icon(
+                      child: Icon(
                         Icons.location_on,
-                        color: Color(0xFFF43F5E),
+                        color: getCategoryMeta(poi.category).color,
                         size: 22,
                       ),
                     ),

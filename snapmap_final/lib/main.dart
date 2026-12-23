@@ -347,7 +347,7 @@ class _SnapmapHomeState extends State<SnapmapHome> {
                               },
                               child: Container(
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFF2E63),
+                                  color: getCategoryMeta(poi.category).color,
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: _previewPoi?.id == poi.id
