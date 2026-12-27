@@ -36,15 +36,6 @@ class SnapmapService {
         'search_query': search.trim(),
         'filter_category': category == 'all' ? null : category,
       });
-    } else if (hasLocation) {
-      rawRows = await client.rpc('nearby_pois', params: {
-        'user_lat': userLat,
-        'user_lng': userLng,
-        'radius_meters': 100000,
-      });
-      if (rawRows.isEmpty) {
-        rawRows = await client.rpc('get_pois_with_coords');
-      }
     } else {
       rawRows = await client.rpc('get_pois_with_coords');
     }
