@@ -60,7 +60,7 @@ class SnapmapService {
           .select('id, poi_id, user_id, image_url, caption, created_at, profiles(username)')
           .inFilter('poi_id', poiIds)
           .order('created_at', ascending: false)
-          .limit(50);
+          .limit(1000);
 
       final Map<String, List<PostItem>> byPoi = {};
       for (final row in recentData) {
