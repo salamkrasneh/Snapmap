@@ -14,13 +14,13 @@ class CategoryOption {
 }
 
 const List<CategoryOption> kCategories = [
-  CategoryOption(id: 'nature', label: 'Nature & Landscapes', color: Color(0xFF10B981)),
-  CategoryOption(id: 'architecture', label: 'Architecture', color: Color(0xFF6366F1)),
-  CategoryOption(id: 'street', label: 'Street Photography', color: Color(0xFFF59E0B)),
+  CategoryOption(id: 'nature', label: 'Nature & Landscapes', color: Color(0xFF15803D)),
+  CategoryOption(id: 'architecture', label: 'Architecture', color: Color(0xFFC8A97E)),
+  CategoryOption(id: 'street', label: 'Street Photography', color: Color(0xFFB026FF)),
   CategoryOption(id: 'sunset', label: 'Sunset & Golden Hour', color: Color(0xFFF97316)),
-  CategoryOption(id: 'cafe', label: 'Cafes & Aesthetics', color: Color(0xFFEC4899)),
-  CategoryOption(id: 'landmark', label: 'Landmarks', color: Color(0xFF3B82F6)),
-  CategoryOption(id: 'urban', label: 'Urban & Rooftops', color: Color(0xFF8B5CF6)),
+  CategoryOption(id: 'cafe', label: 'Aesthetics', color: Color(0xFF8B4513)),
+  CategoryOption(id: 'landmark', label: 'Landmarks', color: Color(0xFFDC143C)),
+  CategoryOption(id: 'urban', label: 'Urban', color: Color(0xFF1E3A8A)),
   CategoryOption(id: 'other', label: 'Other', color: Color(0xFF64748B)),
 ];
 
