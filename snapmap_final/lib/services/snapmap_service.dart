@@ -12,6 +12,7 @@ const String kSupabaseAnonKey =
 const Set<String> kAdminEmails = {
   'sdkrasneh22@cit.just.edu.jo',
   'salamkarasneh@gmail.com',
+  'salambts7@gmail.com',
 };
 
 bool isAdminEmail(String? email) {
