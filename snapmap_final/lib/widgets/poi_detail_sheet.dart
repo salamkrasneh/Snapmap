@@ -3,6 +3,7 @@ import '../models/snapmap_models.dart';
 import '../services/snapmap_service.dart';
 import 'auth_and_onboarding.dart';
 import 'edit_post_sheet.dart';
+import 'post_carousel.dart';
 
 class PoiDetailSheet extends StatefulWidget {
   final PointOfInterest poi;
@@ -147,7 +148,7 @@ class _PoiDetailSheetState extends State<PoiDetailSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Image.network(post.imageUrl, height: 220, width: double.infinity, fit: BoxFit.cover),
+                      PostPhotoCarousel(imageUrls: post.photos, height: 220),
                       Padding(
                         padding: const EdgeInsets.all(12),
                         child: Column(

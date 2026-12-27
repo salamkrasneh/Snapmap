@@ -88,6 +88,7 @@ class PostItem {
   final String poiId;
   final String userId;
   final String imageUrl;
+  final List<String> imageUrls;
   final String caption;
   final String createdAt;
   final String? authorUsername;
@@ -98,11 +99,14 @@ class PostItem {
     required this.poiId,
     required this.userId,
     required this.imageUrl,
+    this.imageUrls = const [],
     required this.caption,
     required this.createdAt,
     this.authorUsername,
     this.poiTitle,
   });
+
+  List<String> get photos => imageUrls.isNotEmpty ? imageUrls : [imageUrl];
 
   factory PostItem.fromMap(Map<String, dynamic> map) {
     final profiles = map['profiles'];
@@ -115,11 +119,20 @@ class PostItem {
     if (pois is Map<String, dynamic>) {
       poiName = pois['title'] as String?;
     }
+    final primaryUrl = (map['image_url'] as String?) ?? '';
+    final rawUrls = map['image_urls'];
+    final parsedUrls = rawUrls is List
+        ? rawUrls.map((e) => e.toString()).where((u) => u.isNotEmpty).toList()
+        : <String>[];
+    if (parsedUrls.isEmpty && primaryUrl.isNotEmpty) {
+      parsedUrls.add(primaryUrl);
+    }
     return PostItem(
       id: map['id'] as String,
       poiId: map['poi_id'] as String,
       userId: map['user_id'] as String,
-      imageUrl: map['image_url'] as String,
+      imageUrl: primaryUrl.isNotEmpty ? primaryUrl : (parsedUrls.isNotEmpty ? parsedUrls.first : ''),
+      imageUrls: parsedUrls,
       caption: (map['caption'] as String?) ?? '',
       createdAt: (map['created_at'] as String?) ?? '',
       authorUsername: username,

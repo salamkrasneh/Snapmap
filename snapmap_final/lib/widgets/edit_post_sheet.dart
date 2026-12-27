@@ -1,10 +1,12 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import '../models/snapmap_models.dart';
 import '../services/snapmap_service.dart';
 import 'post_upload_sheet.dart';
 
-/// Allows a post owner to edit the post's caption, assigned POI, or POI location/details.
+/// Allows a post owner to edit the post's photos, caption, assigned POI, or POI location/details.
 class EditPostScreen extends StatefulWidget {
   final PostItem post;
   final List<PointOfInterest> pois;
@@ -26,6 +28,8 @@ class EditPostScreen extends StatefulWidget {
 class _EditPostScreenState extends State<EditPostScreen> {
   late TextEditingController _captionCtrl;
   late String _selectedPoiId;
+  late List<String> _existingUrls;
+  final List<XFile> _newFiles = [];
   bool _editPoiDetails = false;
 
   late TextEditingController _titleCtrl;
@@ -43,6 +47,7 @@ class _EditPostScreenState extends State<EditPostScreen> {
     super.initState();
     _captionCtrl = TextEditingController(text: widget.post.caption);
     _selectedPoiId = widget.post.poiId;
+    _existingUrls = List<String>.from(widget.post.photos);
     _titleCtrl = TextEditingController();
     _addressCtrl = TextEditingController();
     _descCtrl = TextEditingController();
@@ -73,7 +78,23 @@ class _EditPostScreenState extends State<EditPostScreen> {
     super.dispose();
   }
 
+  Future<void> _addFromGallery() async {
+    final picker = ImagePicker();
+    final picked = await picker.pickMultiImage(imageQuality: 90);
+    if (picked.isNotEmpty) setState(() => _newFiles.addAll(picked));
+  }
+
+  Future<void> _addFromCamera() async {
+    final picker = ImagePicker();
+    final photo = await picker.pickImage(source: ImageSource.camera, imageQuality: 90);
+    if (photo != null) setState(() => _newFiles.add(photo));
+  }
+
   Future<void> _save() async {
+    if (_existingUrls.isEmpty && _newFiles.isEmpty) {
+      setState(() => _error = 'Post must have at least one photo.');
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -94,11 +115,19 @@ class _EditPostScreenState extends State<EditPostScreen> {
           lng: _lng,
         );
       }
+
+      List<String> finalUrls = List<String>.from(_existingUrls);
+      if (_newFiles.isNotEmpty) {
+        final uploaded = await SnapmapService.uploadFilesToStorage(widget.userId, _newFiles);
+        finalUrls.addAll(uploaded.urls);
+      }
+
       await SnapmapService.updatePost(
         postId: widget.post.id,
         userId: widget.userId,
         caption: _captionCtrl.text,
         poiId: _selectedPoiId,
+        imageUrls: finalUrls,
       );
       if (mounted) {
         Navigator.of(context).pop(true);
@@ -113,6 +142,7 @@ class _EditPostScreenState extends State<EditPostScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final totalPhotos = _existingUrls.length + _newFiles.length;
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7FB),
       appBar: AppBar(
@@ -135,9 +165,82 @@ class _EditPostScreenState extends State<EditPostScreen> {
               ),
               child: Text(_error!, style: const TextStyle(color: Color(0xFFBE123C), fontSize: 13)),
             ),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Image.network(widget.post.imageUrl, height: 180, width: double.infinity, fit: BoxFit.cover),
+          Text('Photos ($totalPhotos)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 92,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                ..._existingUrls.asMap().entries.map((entry) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.network(entry.value, width: 86, height: 86, fit: BoxFit.cover),
+                          ),
+                          if (totalPhotos > 1)
+                            Positioned(
+                              top: 2,
+                              right: 2,
+                              child: GestureDetector(
+                                onTap: () => setState(() => _existingUrls.removeAt(entry.key)),
+                                child: Container(
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                                  child: const Icon(Icons.close, size: 14, color: Colors.white),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    )),
+                ..._newFiles.asMap().entries.map((entry) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.file(File(entry.value.path), width: 86, height: 86, fit: BoxFit.cover),
+                          ),
+                          Positioned(
+                            top: 2,
+                            right: 2,
+                            child: GestureDetector(
+                              onTap: () => setState(() => _newFiles.removeAt(entry.key)),
+                              child: Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                                child: const Icon(Icons.close, size: 14, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _addFromGallery,
+                  icon: const Icon(Icons.photo_library_outlined, size: 18),
+                  label: const Text('Add Gallery'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _addFromCamera,
+                  icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                  label: const Text('Take Photo'),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
           TextField(

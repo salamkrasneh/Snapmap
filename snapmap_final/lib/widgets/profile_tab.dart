@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/snapmap_models.dart';
 import '../services/snapmap_service.dart';
 import 'edit_post_sheet.dart';
+import 'post_carousel.dart';
 
 class ProfileTab extends StatefulWidget {
   final UserProfile? profile;
@@ -371,7 +372,7 @@ class _ProfileTabState extends State<ProfileTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Image.network(post.imageUrl, height: 200, width: double.infinity, fit: BoxFit.cover),
+                      PostPhotoCarousel(imageUrls: post.photos, height: 200),
                       Padding(
                         padding: const EdgeInsets.all(12),
                         child: Column(

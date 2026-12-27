@@ -46,6 +46,8 @@ class _PostUploadScreenState extends State<PostUploadScreen> {
   List<XFile> _files = [];
   bool _uploading = false;
   String? _error;
+  PostItem? _existingUserPost;
+  bool _appendToExisting = false;
 
   @override
   void initState() {
@@ -61,6 +63,20 @@ class _PostUploadScreenState extends State<PostUploadScreen> {
     } else {
       _isNewPoi = true;
     }
+    _checkExistingPost();
+  }
+
+  Future<void> _checkExistingPost() async {
+    if (_isNewPoi || _selectedPoiId == null) {
+      if (mounted) setState(() => _existingUserPost = null);
+      return;
+    }
+    final found = await SnapmapService.findUserPostAtPoi(widget.userId, _selectedPoiId!);
+    if (!mounted) return;
+    setState(() {
+      _existingUserPost = found;
+      _appendToExisting = found != null;
+    });
   }
 
   Future<void> _pickFromGallery() async {
@@ -114,12 +130,21 @@ class _PostUploadScreenState extends State<PostUploadScreen> {
       }
       if (poiId == null) throw Exception('Select a Point of Interest.');
 
-      await SnapmapService.uploadPostPhotos(
-        poiId: poiId,
-        userId: widget.userId,
-        files: _files,
-        caption: _captionCtrl.text,
-      );
+      if (!_isNewPoi && _existingUserPost != null && _appendToExisting) {
+        await SnapmapService.appendPhotosToPost(
+          existingPost: _existingUserPost!,
+          userId: widget.userId,
+          newFiles: _files,
+          newCaption: _captionCtrl.text,
+        );
+      } else {
+        await SnapmapService.uploadPostPhotos(
+          poiId: poiId,
+          userId: widget.userId,
+          files: _files,
+          caption: _captionCtrl.text,
+        );
+      }
 
       if (mounted) {
         Navigator.of(context).pop();
@@ -167,20 +192,64 @@ class _PostUploadScreenState extends State<PostUploadScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          if (!_isNewPoi && widget.pois.isNotEmpty)
+          if (!_isNewPoi && widget.pois.isNotEmpty) ...[
             DropdownButtonFormField<String>(
               value: _selectedPoiId,
               isExpanded: true,
               items: widget.pois
                   .map((p) => DropdownMenuItem(value: p.id, child: Text(p.title, overflow: TextOverflow.ellipsis)))
                   .toList(),
-              onChanged: (v) => setState(() => _selectedPoiId = v),
+              onChanged: (v) {
+                setState(() => _selectedPoiId = v);
+                _checkExistingPost();
+              },
               decoration: const InputDecoration(
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(),
               ),
-            )
+            ),
+            if (_existingUserPost != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0F9FF),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFF7DD3FC)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'You already have a post here (${_existingUserPost!.photos.length} photos)',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF0369A1)),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Center(child: Text('Add to Existing Post', style: TextStyle(fontSize: 12))),
+                            selected: _appendToExisting,
+                            onSelected: (_) => setState(() => _appendToExisting = true),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Center(child: Text('Publish New Post', style: TextStyle(fontSize: 12))),
+                            selected: !_appendToExisting,
+                            onSelected: (_) => setState(() => _appendToExisting = false),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ]
           else
             Container(
               padding: const EdgeInsets.all(14),

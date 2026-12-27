@@ -57,7 +57,7 @@ class SnapmapService {
       final poiIds = pois.map((p) => p.id).toList();
       final recentData = await client
           .from('posts')
-          .select('id, poi_id, user_id, image_url, caption, created_at, profiles(username)')
+          .select('id, poi_id, user_id, image_url, image_urls, caption, created_at, profiles(username)')
           .inFilter('poi_id', poiIds)
           .order('created_at', ascending: false)
           .limit(1000);
@@ -91,7 +91,7 @@ class SnapmapService {
   static Future<List<PostItem>> fetchPostsForPoi(String poiId) async {
     final data = await client
         .from('posts')
-        .select('id, poi_id, user_id, image_url, caption, created_at, profiles(username)')
+        .select('id, poi_id, user_id, image_url, image_urls, caption, created_at, profiles(username)')
         .eq('poi_id', poiId)
         .order('created_at', ascending: false);
 
@@ -103,13 +103,25 @@ class SnapmapService {
   static Future<List<PostItem>> fetchPostsByUser(String userId) async {
     final data = await client
         .from('posts')
-        .select('id, poi_id, user_id, image_url, caption, created_at, pois(title)')
+        .select('id, poi_id, user_id, image_url, image_urls, caption, created_at, pois(title)')
         .eq('user_id', userId)
         .order('created_at', ascending: false);
 
     return data
         .map((r) => PostItem.fromMap(Map<String, dynamic>.from(r)))
         .toList();
+  }
+
+  static Future<PostItem?> findUserPostAtPoi(String userId, String poiId) async {
+    final data = await client
+        .from('posts')
+        .select('id, poi_id, user_id, image_url, image_urls, caption, created_at, pois(title)')
+        .eq('user_id', userId)
+        .eq('poi_id', poiId)
+        .order('created_at', ascending: false)
+        .limit(1);
+    if (data.isEmpty) return null;
+    return PostItem.fromMap(Map<String, dynamic>.from(data.first));
   }
 
   static Future<PointOfInterest> createPoi({
@@ -148,14 +160,15 @@ class SnapmapService {
     );
   }
 
-  static Future<void> uploadPostPhotos({
-    required String poiId,
-    required String userId,
-    required List<XFile> files,
-    required String caption,
-  }) async {
+  static Future<({List<String> urls, int totalBytes})> uploadFilesToStorage(
+    String userId,
+    List<XFile> files,
+  ) async {
+    final List<String> urls = [];
+    int totalBytes = 0;
     for (final file in files) {
       final Uint8List bytes = await file.readAsBytes();
+      totalBytes += bytes.length;
       final ext = file.name.contains('.') ? file.name.split('.').last : 'jpg';
       final path = '$userId/${DateTime.now().millisecondsSinceEpoch}-${file.name.hashCode}.$ext';
 
@@ -165,15 +178,51 @@ class SnapmapService {
             fileOptions: FileOptions(contentType: 'image/$ext', upsert: false),
           );
 
-      final publicUrl = client.storage.from('poi-photos').getPublicUrl(path);
-      await client.from('posts').insert({
-        'poi_id': poiId,
-        'user_id': userId,
-        'image_url': publicUrl,
-        'caption': caption.trim(),
-        'file_size_bytes': bytes.length,
-      });
+      urls.add(client.storage.from('poi-photos').getPublicUrl(path));
     }
+    return (urls: urls, totalBytes: totalBytes);
+  }
+
+  static Future<void> uploadPostPhotos({
+    required String poiId,
+    required String userId,
+    required List<XFile> files,
+    required String caption,
+  }) async {
+    final uploaded = await uploadFilesToStorage(userId, files);
+    if (uploaded.urls.isEmpty) return;
+
+    await client.from('posts').insert({
+      'poi_id': poiId,
+      'user_id': userId,
+      'image_url': uploaded.urls.first,
+      'image_urls': uploaded.urls,
+      'caption': caption.trim(),
+      'file_size_bytes': uploaded.totalBytes,
+    });
+  }
+
+  static Future<void> appendPhotosToPost({
+    required PostItem existingPost,
+    required String userId,
+    required List<XFile> newFiles,
+    String? newCaption,
+  }) async {
+    final uploaded = await uploadFilesToStorage(userId, newFiles);
+    final merged = [...existingPost.photos, ...uploaded.urls];
+    final captionToSave = (newCaption != null && newCaption.trim().isNotEmpty)
+        ? newCaption.trim()
+        : existingPost.caption;
+
+    await client
+        .from('posts')
+        .update({
+          'image_url': merged.first,
+          'image_urls': merged,
+          'caption': captionToSave,
+        })
+        .eq('id', existingPost.id)
+        .eq('user_id', userId);
   }
 
   static Future<void> deletePost(String postId, String userId) async {
@@ -189,13 +238,19 @@ class SnapmapService {
     required String userId,
     required String caption,
     required String poiId,
+    List<String>? imageUrls,
   }) async {
+    final payload = <String, dynamic>{
+      'caption': caption.trim(),
+      'poi_id': poiId,
+    };
+    if (imageUrls != null && imageUrls.isNotEmpty) {
+      payload['image_url'] = imageUrls.first;
+      payload['image_urls'] = imageUrls;
+    }
     await client
         .from('posts')
-        .update({
-          'caption': caption.trim(),
-          'poi_id': poiId,
-        })
+        .update(payload)
         .eq('id', postId)
         .eq('user_id', userId);
   }
