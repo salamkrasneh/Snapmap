@@ -480,6 +480,20 @@ class MapPinPickerPage extends StatefulWidget {
 
 class _MapPinPickerPageState extends State<MapPinPickerPage> {
   final MapController _pickerMapCtrl = MapController();
+  LatLng? _pickedPoint;
+  bool _confirming = false;
+
+  Future<void> _handleMapTap(LatLng latLng) async {
+    if (_confirming) return;
+    setState(() {
+      _pickedPoint = latLng;
+      _confirming = true;
+    });
+    await Future.delayed(const Duration(milliseconds: 650));
+    if (mounted) {
+      Navigator.of(context).pop(latLng);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -496,7 +510,7 @@ class _MapPinPickerPageState extends State<MapPinPickerPage> {
             options: MapOptions(
               initialCenter: LatLng(widget.initialLat, widget.initialLng),
               initialZoom: 13,
-              onTap: (_, latLng) => Navigator.of(context).pop(latLng),
+              onTap: (_, latLng) => _handleMapTap(latLng),
             ),
             children: [
               TileLayer(
@@ -517,16 +531,34 @@ class _MapPinPickerPageState extends State<MapPinPickerPage> {
                       ),
                     ),
                   ),
-                  Marker(
-                    point: LatLng(widget.initialLat, widget.initialLng),
-                    width: 40,
-                    height: 40,
-                    child: const Icon(
-                      Icons.add_location_alt,
-                      color: Color(0xFF0284C7),
-                      size: 36,
+                  if (_pickedPoint == null)
+                    Marker(
+                      point: LatLng(widget.initialLat, widget.initialLng),
+                      width: 40,
+                      height: 40,
+                      child: const Icon(
+                        Icons.add_location_alt,
+                        color: Color(0xFF0284C7),
+                        size: 36,
+                      ),
                     ),
-                  ),
+                  if (_pickedPoint != null)
+                    Marker(
+                      point: _pickedPoint!,
+                      width: 44,
+                      height: 44,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDC143C),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3),
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 2)),
+                          ],
+                        ),
+                        child: const Icon(Icons.close, color: Colors.white, size: 24),
+                      ),
+                    ),
                 ],
               ),
             ],
@@ -549,20 +581,26 @@ class _MapPinPickerPageState extends State<MapPinPickerPage> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0284C7),
+                    color: _pickedPoint != null ? const Color(0xFF15803D) : const Color(0xFF0284C7),
                     borderRadius: BorderRadius.circular(12),
                     boxShadow: const [
                       BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2)),
                     ],
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.touch_app, color: Colors.white, size: 16),
-                      SizedBox(width: 8),
+                      Icon(
+                        _pickedPoint != null ? Icons.check_circle : Icons.touch_app,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Tap anywhere on the map to pin this spot',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                          _pickedPoint != null
+                              ? 'Pinned: ${_pickedPoint!.latitude.toStringAsFixed(4)}, ${_pickedPoint!.longitude.toStringAsFixed(4)}'
+                              : 'Tap anywhere on the map to pin this spot',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                         ),
                       ),
                     ],
