@@ -45,7 +45,11 @@ class _ProfileTabState extends State<ProfileTab> {
   @override
   void didUpdateWidget(covariant ProfileTab oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.profile?.id != widget.profile?.id) {
+    final oldTotalPosts = oldWidget.pois.fold<int>(0, (s, p) => s + p.postCount);
+    final newTotalPosts = widget.pois.fold<int>(0, (s, p) => s + p.postCount);
+    if (oldWidget.profile?.id != widget.profile?.id ||
+        oldWidget.pois.length != widget.pois.length ||
+        oldTotalPosts != newTotalPosts) {
       _syncAndLoad();
     }
   }
@@ -56,8 +60,10 @@ class _ProfileTabState extends State<ProfileTab> {
       setState(() => _posts = []);
       return;
     }
-    _nameCtrl.text = p.fullName;
-    _bioCtrl.text = p.bio;
+    if (!_editing) {
+      _nameCtrl.text = p.fullName;
+      _bioCtrl.text = p.bio;
+    }
     setState(() => _loadingPosts = true);
     try {
       final data = await SnapmapService.fetchPostsByUser(p.id);
@@ -312,6 +318,7 @@ class _ProfileTabState extends State<ProfileTab> {
                           'full_name': _nameCtrl.text.trim(),
                           'bio': _bioCtrl.text.trim(),
                         }).eq('id', user.id);
+                        if (!mounted) return;
                         setState(() => _editing = false);
                         widget.onProfileUpdated();
                       },

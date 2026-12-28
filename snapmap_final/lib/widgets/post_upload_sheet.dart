@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
@@ -408,7 +409,9 @@ class _PostUploadScreenState extends State<PostUploadScreen> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(10),
-                      child: Image.file(File(_files[i].path), width: 74, height: 74, fit: BoxFit.cover),
+                      child: kIsWeb
+                          ? Image.network(_files[i].path, width: 74, height: 74, fit: BoxFit.cover)
+                          : Image.file(File(_files[i].path), width: 74, height: 74, fit: BoxFit.cover),
                     ),
                     Positioned(
                       top: 2,

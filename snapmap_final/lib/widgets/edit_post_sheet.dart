@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
@@ -202,7 +203,9 @@ class _EditPostScreenState extends State<EditPostScreen> {
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(10),
-                            child: Image.file(File(entry.value.path), width: 86, height: 86, fit: BoxFit.cover),
+                            child: kIsWeb
+                                ? Image.network(entry.value.path, width: 86, height: 86, fit: BoxFit.cover)
+                                : Image.file(File(entry.value.path), width: 86, height: 86, fit: BoxFit.cover),
                           ),
                           Positioned(
                             top: 2,
